@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "صدقة جارية | الحاج على محمد السيد أبو ليلة",
+  "short_name": "صدقة جارية",
+  "description": "صفحة دعاء وذكر وقرآن صدقة جارية على روح الحاج على محمد السيد أبو ليلة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f2e9",
+  "theme_color": "#142b3a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

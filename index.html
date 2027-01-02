@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#142b3a"><title>صدقة جارية | الحاج / على محمد السيد ابو ليله</title>
+<meta name="theme-color" content="#142b3a"><meta name="description" content="صدقة جارية ودعاء وذكر وقرآن على روح الحاج / على محمد السيد أبو ليلة."><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="صدقة جارية"><title>صدقة جارية | الحاج / على محمد السيد ابو ليله</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&display=swap');
 :root{--navy:#142b3a;--navy2:#203e4e;--gold:#c5a66a;--cream:#f6f2e9;--paper:#fffdf8;--ink:#26343a;--muted:#7a8588;--line:#e8e1d4;--teal:#668c88}
@@ -236,9 +236,14 @@
 <div class="dhikr-card"><div class="dhikr">الله أكبر.</div><div class="muted">أربع وثلاثون مرة</div><div class="dhikr-actions"><button class="btn gold" onclick="countAzkar('s-5',34)">تمت القراءة</button><button class="btn light" onclick="undoAzkar('s-5',34)">تراجع</button><span class="dhikr-count" id="count-s-5">0 / 34</span></div></div></div></div>
 <div id="quran" class="panel center"><h2 class="section-title">المصحف الشريف</h2><p class="muted">مصحف المدينة النبوية — 604 صفحات بالرسم العثماني.</p><div class="mushaf-tools"><button class="btn light" onclick="changeQuranPage(-1)">‹ الصفحة السابقة</button><label>صفحة <select class="field" id="quranPage" aria-label="رقم صفحة المصحف" style="display:inline-block;width:105px;margin:0"></select> من 604</label><button class="btn light" onclick="changeQuranPage(1)">الصفحة التالية ›</button></div><div class="mushaf-frame"><img class="mushaf-page" id="mushafImage" alt="صفحة المصحف الشريف" src="https://api.islamic.app/v1/mushaf/page/1.svg?font=uthmani&theme=light&width=900"></div><p id="quranStatus" class="muted">تُحمّل الصفحة المصوّرة من مصدر المصحف.</p>
 <div class="card" style="margin:14px 0;padding:14px;background:rgba(255,255,255,.04)">
-  <h3 style="margin:0 0 8px">تلاوة الصفحة الحالية</h3>
-  <p class="muted" id="quranAudioStatus">تلاوة الشيخ مشاري راشد العفاسي — اضغط تشغيل للاستماع.</p>
+  <h3 style="margin:0 0 8px">التلاوة المتواصلة — الشيخ مشاري راشد العفاسي</h3>
+  <p class="muted" id="quranAudioStatus">شغّل التلاوة، وسيكمل تلقائياً من آيات الصفحة إلى الصفحات التالية حتى نهاية المصحف.</p>
   <audio id="quranAudio" controls preload="none" style="width:100%"></audio>
+  <div class="row" style="margin-top:10px">
+    <button class="btn gold" id="continuousBtn" type="button" onclick="toggleContinuous()">▶ التلاوة المستمرة: مفعّلة</button>
+    <button class="btn light" type="button" onclick="playQuranPage()">تشغيل الصفحة</button>
+  </div>
+  <p class="muted" style="margin:8px 0 0">عند نهاية كل صفحة ينتقل المصحف والتلاوة تلقائياً إلى الصفحة التالية. يمكنك إيقاف الاستمرار من الزر.</p>
 </div>
 <button class="btn light" onclick="loadQuranPage()">إعادة تحميل الصفحة</button></div>
 <div id="guestbook" class="panel"><h2 class="section-title center">دفتر الدعاء للفقيد</h2><p class="muted center">اكتب دعاءً طيباً، وسيظهر على هذا الجهاز في هذه النسخة التجريبية.</p><input class="field" id="visitor" placeholder="اسمك الكريم (اختياري)"><textarea class="field" id="message" rows="3" placeholder="اكتب دعاءك للفقيد..."></textarea><div class="center"><button class="btn gold" onclick="addPrayer()">إرسال الدعاء 🕊️</button></div><div id="prayers" style="margin-top:12px"></div></div>
@@ -284,12 +289,19 @@ let quranAudioQueue=[];
 let quranAudioIndex=0;
 let quranAudioPage=0;
 let quranAudioLoading=false;
+let quranContinuous=true;
+let quranAutoAdvance=false;
+let quranKeepPlaying=false;
 function quranAudioEl(){return document.getElementById('quranAudio');}
 function quranAudioStatus(message){const el=document.getElementById('quranAudioStatus');if(el)el.textContent=message;}
-function stopQuranAudio(){const a=quranAudioEl();if(a){a.pause();a.removeAttribute('src');a.load();}quranAudioQueue=[];quranAudioIndex=0;}
-async function loadQuranAudioPage(page){
+function updateContinuousButton(){const b=document.getElementById('continuousBtn');if(b)b.textContent=quranContinuous?'▶ التلاوة المستمرة: مفعّلة':'⏸ التلاوة المستمرة: متوقفة';}
+function toggleContinuous(){quranContinuous=!quranContinuous;updateContinuousButton();quranAudioStatus(quranContinuous?'التلاوة المستمرة مفعّلة؛ ستنتقل تلقائياً بين الصفحات.':'تم إيقاف الانتقال التلقائي بين الصفحات.');}
+function stopQuranAudio(){const a=quranAudioEl();if(a){a.pause();a.removeAttribute('src');a.load();}quranAudioQueue=[];quranAudioIndex=0;quranKeepPlaying=false;}
+async function loadQuranAudioPage(page, autoplay=false){
  const a=quranAudioEl();if(!a)return;
- stopQuranAudio();quranAudioPage=page;quranAudioLoading=true;
+ quranAudioPage=page;quranAudioLoading=true;quranKeepPlaying=autoplay;
+ if(!autoplay)a.pause();
+ quranAudioQueue=[];quranAudioIndex=0;
  quranAudioStatus('جارٍ تجهيز تلاوة الصفحة '+page+' بصوت الشيخ مشاري راشد العفاسي…');
  try{
   const response=await fetch('https://api.alquran.cloud/v1/page/'+page+'/ar.alafasy');
@@ -299,29 +311,94 @@ async function loadQuranAudioPage(page){
   if(!Array.isArray(ayahs)||!ayahs.length)throw new Error('empty page audio');
   quranAudioQueue=ayahs.map(x=>x.audio).filter(Boolean);
   if(!quranAudioQueue.length)throw new Error('missing audio urls');
-  quranAudioIndex=0;
   a.src=quranAudioQueue[0];a.load();
-  quranAudioStatus('تلاوة الصفحة '+page+' جاهزة — الشيخ مشاري راشد العفاسي. عند انتهاء الآيات ينتقل الصوت تلقائياً للآية التالية.');
+  quranAudioStatus('تلاوة الصفحة '+page+' جاهزة — الشيخ مشاري راشد العفاسي. '+(quranContinuous?'سيكمل تلقائياً إلى الصفحة التالية.':'الانتقال التلقائي متوقف.'));
+  if(autoplay){try{await a.play();quranAudioStatus('تُتلى الصفحة '+page+' الآن، وسيتم الانتقال تلقائياً للصفحات التالية.');}catch(e){quranKeepPlaying=false;quranAudioStatus('الصفحة '+page+' جاهزة. اضغط تشغيل لمتابعة التلاوة؛ قد يمنع المتصفح التشغيل التلقائي.');}}
  }catch(e){
-  quranAudioStatus('تعذر تجهيز صوت الصفحة حالياً. تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.');
+  quranKeepPlaying=false;
+  quranAudioStatus('تعذر تجهيز صوت الصفحة '+page+' حالياً. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.');
  }finally{quranAudioLoading=false;}
 }
-function playQuranPage(){const a=quranAudioEl();if(!a)return;if(!quranAudioQueue.length){quranAudioStatus('انتظر تجهيز صوت الصفحة أو أعد تحميل الصفحة.');return;}a.play().catch(()=>quranAudioStatus('اضغط تشغيل من مشغّل الصوت للسماح بالتلاوة.'));}
+function playQuranPage(){
+ const a=quranAudioEl();if(!a)return;
+ if(!quranAudioQueue.length){quranAudioStatus('انتظر تجهيز صوت الصفحة أو أعد تحميل الصفحة.');return;}
+ quranKeepPlaying=true;
+ a.play().then(()=>quranAudioStatus('تُتلى الصفحة '+quranAudioPage+' الآن.')).catch(()=>quranAudioStatus('اضغط تشغيل من مشغّل الصوت للسماح بالتلاوة.'));
+}
+async function advanceQuranPage(){
+ if(!quranContinuous||quranAudioPage>=604){quranKeepPlaying=false;quranAudioStatus('انتهت تلاوة المصحف الشريف كاملاً. تقبّل الله.');return;}
+ const next=quranAudioPage+1;
+ const sel=document.getElementById('quranPage');
+ if(sel)sel.value=String(next);
+ quranAutoAdvance=true;
+ loadQuranPage(true);
+}
 (function bindQuranAudio(){
  const a=quranAudioEl();if(!a)return;
  a.addEventListener('ended',()=>{
-  if(quranAudioPage!==Number(document.getElementById('quranPage')?.value||1))return;
-  quranAudioIndex++;
-  if(quranAudioIndex<quranAudioQueue.length){a.src=quranAudioQueue[quranAudioIndex];a.play().catch(()=>quranAudioStatus('اضغط تشغيل لمتابعة التلاوة.'));}
-  else{quranAudioStatus('انتهت تلاوة الصفحة '+quranAudioPage+'.');quranAudioIndex=0;}
+  if(quranAudioIndex<quranAudioQueue.length-1){
+   quranAudioIndex++;
+   a.src=quranAudioQueue[quranAudioIndex];
+   a.play().catch(()=>{quranKeepPlaying=false;quranAudioStatus('اضغط تشغيل لمتابعة التلاوة.');});
+  }else if(quranContinuous){
+   advanceQuranPage();
+  }else{
+   quranKeepPlaying=false;
+   quranAudioStatus('انتهت تلاوة الصفحة '+quranAudioPage+'.');
+   quranAudioIndex=0;
+  }
  });
 })();
-function loadQuranPage(){const sel=document.getElementById('quranPage');if(!sel)return;const page=Math.max(1,Math.min(604,Number(sel.value||1)));sel.value=String(page);try{localStorage.setItem(STORAGE_PREFIX+'lastPage',String(page))}catch(e){};const img=document.getElementById('mushafImage');const status=document.getElementById('quranStatus');img.src='https://api.islamic.app/v1/mushaf/page/'+page+'.svg?font=uthmani&theme=light&width=900';img.alt='صفحة '+page+' من مصحف المدينة';img.onload=()=>status.textContent='صفحة '+page+' من 604';img.onerror=()=>status.textContent='تعذر تحميل الصفحة المصوّرة. تحقق من الاتصال بالإنترنت.';loadQuranAudioPage(page);}
+function loadQuranPage(autoplay=false){
+ const sel=document.getElementById('quranPage');if(!sel)return;
+ const page=Math.max(1,Math.min(604,Number(sel.value||1)));sel.value=String(page);
+ try{localStorage.setItem(STORAGE_PREFIX+'lastPage',String(page))}catch(e){}
+ const img=document.getElementById('mushafImage');const status=document.getElementById('quranStatus');
+ img.src='https://api.islamic.app/v1/mushaf/page/'+page+'.svg?font=uthmani&theme=light&width=900';
+ img.alt='صفحة '+page+' من مصحف المدينة';
+ img.onload=()=>status.textContent='صفحة '+page+' من 604';
+ img.onerror=()=>status.textContent='تعذر تحميل الصفحة المصوّرة. تحقق من الاتصال بالإنترنت.';
+ loadQuranAudioPage(page,autoplay);
+}
 // Build the 604-page selector and restore the last visited page.
 (function init(){
  renderCount();
  const sel=document.getElementById('quranPage');if(sel){for(let i=1;i<=604;i++){const o=document.createElement('option');o.value=String(i);o.textContent='صفحة '+i;sel.appendChild(o);}let saved=1;try{saved=Math.max(1,Math.min(604,Number(localStorage.getItem(STORAGE_PREFIX+'lastPage')||1)));}catch(e){}sel.value=String(saved);sel.addEventListener('change',loadQuranPage);}
  document.querySelectorAll('.dhikr-count').forEach(el=>{const id=el.id.replace('count-','');const max=Number(el.textContent.split('/')[1].trim());el.textContent=(azkarCounts[id]||0)+' / '+max;});
 })();
+
+// تثبيت الصفحة كتطبيق على الهاتف أو الكمبيوتر (يتطلب نشرها عبر HTTPS).
+let deferredInstallPrompt=null;
+const installStatus=document.getElementById('installAppStatus');
+const installButton=document.getElementById('installAppBtn');
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();deferredInstallPrompt=event;
+ if(installStatus)installStatus.textContent='التثبيت متاح الآن — اضغط الزر لإضافة الصفحة إلى جهازك.';
+});
+window.addEventListener('appinstalled',()=>{
+ deferredInstallPrompt=null;
+ if(installStatus)installStatus.textContent='تم تثبيت الصفحة على جهازك بنجاح.';
+ if(installButton)installButton.textContent='✓ الصفحة مثبتة';
+});
+async function installPageApp(){
+ if(deferredInstallPrompt){
+  deferredInstallPrompt.prompt();
+  const choice=await deferredInstallPrompt.userChoice;
+  if(installStatus)installStatus.textContent=choice.outcome==='accepted'?'جارٍ تثبيت الصفحة…':'يمكنك تثبيتها لاحقاً من قائمة المتصفح.';
+  deferredInstallPrompt=null;return;
+ }
+ const ua=navigator.userAgent||'';
+ if(/iphone|ipad|ipod/i.test(ua)){
+  if(installStatus)installStatus.textContent='على iPhone: افتح الصفحة في Safari، ثم اضغط مشاركة ⬆ واختر «إضافة إلى الشاشة الرئيسية».';
+ }else if(/android/i.test(ua)){
+  if(installStatus)installStatus.textContent='على Android: افتح قائمة ⋮ في Chrome ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+ }else{
+  if(installStatus)installStatus.textContent='على الكمبيوتر: من قائمة المتصفح اختر «تثبيت الصفحة كتطبيق» أو اضغط أيقونة التثبيت بجوار شريط العنوان.';
+ }
+}
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
+}
+
 </script>
 </body></html>
